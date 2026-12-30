@@ -1,6 +1,6 @@
 {
   "name": "cvefeed-client",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "CLI and GitHub Action for ExploitRank: check a lockfile and get the packages with real exploit code first.",
   "type": "module",
   "bin": { "exploitrank": "bin/cvefeed.js", "cvefeed": "bin/cvefeed.js" },
@@ -10,6 +10,6 @@
   "engines": { "node": ">=18.17" },
   "scripts": { "test": "node test/client.mjs" },
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/d0gra/cvefeed-client.git" },
+  "repository": { "type": "git", "url": "git+https://github.com/d0gra/exploitrank-client.git" },
   "keywords": ["cve", "vulnerability", "exploit", "dependencies", "mcp", "security"]
 }

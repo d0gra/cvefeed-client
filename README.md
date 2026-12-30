@@ -23,7 +23,7 @@ someone has actually written exploit code — with the version to move to.
 
 ```bash
 export EXPLOITRANK_API_KEY=cvf_live_...   # free: https://exploitrank.com/account/keys
-npx github:d0gra/cvefeed-client check
+npx github:d0gra/exploitrank-client check
 ```
 
 ```
@@ -71,9 +71,9 @@ name (say `laptop` or `github-actions`), and copy it. It is shown once.
 
 ```bash
 export EXPLOITRANK_API_KEY=cvf_live_...
-npx github:d0gra/cvefeed-client check                      # every lockfile in this directory
-npx github:d0gra/cvefeed-client check package-lock.json    # one file
-npx github:d0gra/cvefeed-client check --fail-on any        # fail on any vulnerability
+npx github:d0gra/exploitrank-client check                      # every lockfile in this directory
+npx github:d0gra/exploitrank-client check package-lock.json    # one file
+npx github:d0gra/exploitrank-client check --fail-on any        # fail on any vulnerability
 ```
 
 Reads `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `package.json`,
@@ -117,16 +117,21 @@ Exit codes: `0` ok · `1` findings at the `--fail-on` level · `2` could not che
 ### Coming from CVEfeed
 
 ExploitRank was called CVEfeed, at cve.zerocrew.in, until December 2026.
-Nothing you set up needs changing: `CVEFEED_API_KEY`, `CVEFEED_API` and
-`CVEFEED_PROJECT`, the `cvefeed` command, existing `cvf_live_` keys and
-`d0gra/cvefeed-client@v0` all still work. If both names of a setting are set,
-the `EXPLOITRANK_` one wins.
+This repository was `d0gra/cvefeed-client`. GitHub does not redirect Actions,
+so **a workflow with `uses: d0gra/cvefeed-client@v0` must change to
+`d0gra/exploitrank-client@v0`**. `npx github:d0gra/cvefeed-client` and git
+remotes are redirected.
+
+Nothing else needs changing: `CVEFEED_API_KEY`, `CVEFEED_API` and
+`CVEFEED_PROJECT`, the `cvefeed` command, existing `cvf_live_` keys and imports
+of `cvefeed-client` all still work. If both names of a setting are set, the
+`EXPLOITRANK_` one wins.
 
 ## GitHub Action
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: d0gra/cvefeed-client@v0
+- uses: d0gra/exploitrank-client@v0
   with:
     fail-on: exploit
     api-key: ${{ secrets.EXPLOITRANK_API_KEY }}
