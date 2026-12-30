@@ -1,4 +1,4 @@
-name: CVEfeed dependency check
+name: ExploitRank dependency check
 description: Check lockfiles and fail the build when a dependency has known exploit code.
 branding: { icon: shield, color: orange }
 inputs:
@@ -10,8 +10,8 @@ inputs:
     default: exploit
   api-key:
     description: >-
-      Required. A CVEfeed API key from https://cve.zerocrew.in/account/keys, passed from the repository
-      secret CVEFEED_API_KEY. Every run is saved to that account's scan history.
+      Required. An ExploitRank API key from https://exploitrank.com/account/keys, passed from the repository
+      secret EXPLOITRANK_API_KEY (any secret name works). Every run is saved to that account's scan history.
     required: true
   project:
     description: >-
@@ -20,7 +20,7 @@ inputs:
     default: ''
   api-url:
     description: Service address
-    default: https://cve.zerocrew.in
+    default: https://exploitrank.com
 runs:
   using: composite
   steps:
@@ -28,9 +28,11 @@ runs:
       with: { node-version: '20' }
     - shell: bash
       env:
-        CVEFEED_API_KEY: ${{ inputs.api-key }}
-        CVEFEED_API: ${{ inputs.api-url }}
+        EXPLOITRANK_API_KEY: ${{ inputs.api-key }}
+        EXPLOITRANK_API: ${{ inputs.api-url }}
         FILES: ${{ inputs.files }}
         FAIL_ON: ${{ inputs.fail-on }}
+        EXPLOITRANK_PROJECT: ${{ inputs.project }}
+        # Blank it too: with no project input, a CVEFEED_PROJECT set on the job was never used.
         CVEFEED_PROJECT: ${{ inputs.project }}
       run: node "$GITHUB_ACTION_PATH/bin/cvefeed.js" check $FILES --fail-on "$FAIL_ON"

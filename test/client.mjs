@@ -4,7 +4,7 @@ import { writeFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
-import { checkManifest, shouldFail, format, markdown, runSource, keyPage, vulnerableCount, ciContext, repoFromUrl, projectFor } from '../src/index.js';
+import { checkManifest, shouldFail, format, markdown, runSource, keyPage, vulnerableCount, setting, DEFAULT_API, VERSION, ciContext, repoFromUrl, projectFor } from '../src/index.js';
 
 const GOOD = 'cvf_live_good';
 let seen;
@@ -41,7 +41,7 @@ assert.ok(!seen.body.label.startsWith('/'), 'the history label is never an absol
 assert.ok(shouldFail(r, 'exploit') && shouldFail(r, 'any') && !shouldFail(r, 'none'));
 assert.match(format(lock, r, { api }), /PATCH FIRST {2}lodash@4\.17\.15 -> 4\.17\.21/);
 assert.match(format(lock, r, { api }), /Saved to your scans: http:\/\/127\.0\.0\.1:\d+\/scans\/11111111-/);
-assert.match(markdown(lock, r, { api }), /\[Open this scan in CVEfeed\]/);
+assert.match(markdown(lock, r, { api }), /\[Open this scan in ExploitRank\]/);
 
 await assert.rejects(checkManifest(lock, { api }), (e) => e.code === 'key_required' && e.message.includes('/account/keys'));
 await assert.rejects(checkManifest(lock, { api, apiKey: 'cvf_live_revoked' }), (e) => e.status === 401 && /revoked/.test(e.message));
@@ -51,21 +51,24 @@ await assert.rejects(checkManifest(bad, { api, apiKey: GOOD }), /budget of 10 an
 
 assert.equal(runSource({ GITHUB_ACTIONS: 'true' }), 'action');
 assert.equal(runSource({}), 'cli');
-assert.equal(keyPage('https://cve.zerocrew.in'), 'https://cve.zerocrew.in/account/keys');
+assert.equal(keyPage('https://exploitrank.com'), 'https://exploitrank.com/account/keys');
 // Findings hidden by --only-exploitable still count as vulnerable.
 assert.equal(vulnerableCount({ vulnerablePackages: 0, notExploitable: ['a@1'] }), 1);
 assert.ok(shouldFail({ vulnerablePackages: 0, withKnownExploit: 0, notExploitable: ['a@1'] }, 'any'));
 
 /* the CLI */
 
-const run = (args, { cwd = process.cwd(), env = {} } = {}) => new Promise((resolve) => {
-  let err = '';
-  const c = spawn('node', [join(process.cwd(), 'bin/cvefeed.js'), 'check', ...args, '--api', api], {
+// Whatever the developer's own shell has set must not decide a test.
+const UNSET = Object.fromEntries(['API_KEY', 'API', 'PROJECT'].flatMap((n) => [[`EXPLOITRANK_${n}`, ''], [`CVEFEED_${n}`, '']]));
+const run = (args, { cwd = process.cwd(), env = {}, viaEnv = false } = {}) => new Promise((resolve) => {
+  let err = '', out = '';
+  const c = spawn('node', [join(process.cwd(), 'bin/cvefeed.js'), 'check', ...args, ...(viaEnv ? [] : ['--api', api])], {
     cwd,
-    env: { ...process.env, CVEFEED_API_KEY: GOOD, GITHUB_ACTIONS: '', GITHUB_STEP_SUMMARY: '', ...env },
+    env: { ...process.env, ...UNSET, EXPLOITRANK_API_KEY: GOOD, GITHUB_ACTIONS: '', GITHUB_STEP_SUMMARY: '', ...env },
   });
   c.stderr.on('data', (d) => (err += d));
-  c.on('close', (code) => resolve({ code, err }));
+  c.stdout.on('data', (d) => (out += d));
+  c.on('close', (code) => resolve({ code, err, out }));
 });
 assert.equal((await run([lock])).code, 1);
 assert.equal((await run([lock, '--fail-on', 'none'])).code, 0);
@@ -73,13 +76,13 @@ assert.equal((await run([bad])).code, 2);
 assert.equal((await run([], { cwd: dir })).code, 1); // finds package-lock.json in the working directory
 
 {
-  const { code, err } = await run([lock], { env: { CVEFEED_API_KEY: '' } });
+  const { code, err } = await run([lock], { env: { EXPLOITRANK_API_KEY: '' } });
   assert.equal(code, 2, 'no key: could not check');
-  assert.match(err, /CVEFEED_API_KEY is not set/);
+  assert.match(err, /EXPLOITRANK_API_KEY is not set/);
   assert.match(err, /\/account\/keys/);
 }
 {
-  const { code, err } = await run([lock, lock], { env: { CVEFEED_API_KEY: 'cvf_live_revoked' } });
+  const { code, err } = await run([lock, lock], { env: { EXPLOITRANK_API_KEY: 'cvf_live_revoked' } });
   assert.equal(code, 2);
   assert.equal(err.match(/not accepted/g)?.length, 1, 'a bad key is reported once, not per file');
 }
@@ -87,7 +90,7 @@ assert.equal((await run([], { cwd: dir })).code, 1); // finds package-lock.json 
   const summary = join(dir, 'summary.md'); writeFileSync(summary, '');
   await run([lock], { env: { GITHUB_ACTIONS: 'true', GITHUB_STEP_SUMMARY: summary } });
   assert.equal(seen.source, 'action', 'a run inside GitHub Actions says so');
-  assert.match(readFileSync(summary, 'utf8'), /Open this scan in CVEfeed/);
+  assert.match(readFileSync(summary, 'utf8'), /Open this scan in ExploitRank/);
 }
 
 /* the project name and where the run came from */
@@ -127,12 +130,56 @@ assert.equal((await run([], { cwd: dir })).code, 1); // finds package-lock.json 
   assert.equal(seen.body.ci.runUrl, 'https://github.com/acme/web/actions/runs/5');
 }
 {
-  await run([lock], { env: { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'acme/web', CVEFEED_PROJECT: 'Storefront' } });
+  await run([lock], { env: { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'acme/web', EXPLOITRANK_PROJECT: 'Storefront' } });
   assert.equal(seen.body.label, 'Storefront');
   await run([lock, '--project', 'Checkout']);
   assert.equal(seen.body.label, 'Checkout');
 }
-assert.match(keyPage('https://cve.zerocrew.in'), /\/account\/keys$/);
+assert.match(keyPage('https://exploitrank.com'), /\/account\/keys$/);
+
+/* both names: ExploitRank's, and the CVEfeed ones people already have set */
+
+assert.equal(DEFAULT_API, 'https://exploitrank.com');
+assert.equal(setting('API_KEY', { EXPLOITRANK_API_KEY: ' new ', CVEFEED_API_KEY: 'old' }), 'new', 'the new name wins');
+assert.equal(setting('API_KEY', { EXPLOITRANK_API_KEY: ' ', CVEFEED_API_KEY: 'old' }), 'old', 'a blank new name does not hide the old one');
+assert.equal(setting('API_KEY', {}), '');
+for (const prefix of ['EXPLOITRANK', 'CVEFEED']) {
+  seen = null;
+  const env = { EXPLOITRANK_API_KEY: '', [`${prefix}_API_KEY`]: GOOD, [`${prefix}_API`]: api, [`${prefix}_PROJECT`]: `From ${prefix}` };
+  const { code } = await run([lock], { viaEnv: true, env });
+  assert.equal(code, 1, `${prefix}_API and ${prefix}_API_KEY are read`);
+  assert.equal(seen.auth, `Bearer ${GOOD}`);
+  assert.equal(seen.source, 'cli', 'the x-cvefeed-source header is still sent');
+  assert.equal(seen.body.label, `From ${prefix}`);
+}
+{
+  // Every name at once: the new ones win.
+  await run([lock], { viaEnv: true, env: { EXPLOITRANK_API: api, CVEFEED_API: 'http://127.0.0.1:1', CVEFEED_API_KEY: 'cvf_live_revoked', EXPLOITRANK_PROJECT: 'New', CVEFEED_PROJECT: 'Old' } });
+  assert.equal(seen.auth, `Bearer ${GOOD}`);
+  assert.equal(seen.body.label, 'New');
+}
+{
+  const { code, out } = await run(['--help']);
+  assert.equal(code, 0);
+  assert.match(out, /Usage: exploitrank check/);
+  assert.match(out, /CVEFEED_API_KEY/, 'help says the old names still work');
+}
+
+/* packaging: what old workflows and npx commands rely on */
+
+{
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+  assert.equal(pkg.version, VERSION);
+  assert.equal(pkg.name, 'cvefeed-client', "imports of 'cvefeed-client' keep resolving");
+  assert.deepEqual(Object.keys(pkg.bin).sort(), ['cvefeed', 'exploitrank']);
+  // npx can only pick a command for a package with two when both are the same file.
+  assert.equal(new Set(Object.values(pkg.bin)).size, 1);
+
+  const action = readFileSync('action.yml', 'utf8');
+  const inputs = action.slice(action.indexOf('inputs:'), action.indexOf('runs:'));
+  assert.deepEqual([...inputs.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1]), ['files', 'fail-on', 'api-key', 'project', 'api-url'], 'action inputs keep their names');
+  assert.ok(inputs.includes(`default: ${DEFAULT_API}`), 'the Action and the CLI call the same address');
+}
 
 server.close();
 console.log('client tests passed');

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import { existsSync, appendFileSync } from 'node:fs';
-import { DEFAULT_API, MANIFESTS, checkManifest, ciContext, keyPage, shouldFail, format, markdown } from '../src/index.js';
+import { DEFAULT_API, MANIFESTS, checkManifest, ciContext, keyPage, setting, shouldFail, format, markdown } from '../src/index.js';
 
-const HELP = `cvefeed — check dependencies, exploitable ones first
+const HELP = `exploitrank — check dependencies, exploitable ones first
 
-Usage: cvefeed check [file...] [options]
+Usage: exploitrank check [file...] [options]
 
   With no files, checks every lockfile found in the current directory.
   Every check is saved to your scan history at ${DEFAULT_API}/dependencies.
@@ -20,9 +20,12 @@ Options:
   -h, --help
 
 Environment:
-  CVEFEED_API_KEY  required. Create one at ${keyPage(DEFAULT_API)}
-  CVEFEED_API      service address, as --api
-  CVEFEED_PROJECT  project name, as --project
+  EXPLOITRANK_API_KEY  required. Create one at ${keyPage(DEFAULT_API)}
+  EXPLOITRANK_API      service address, as --api
+  EXPLOITRANK_PROJECT  project name, as --project
+
+  The earlier names (the cvefeed command, CVEFEED_API_KEY, CVEFEED_API and
+  CVEFEED_PROJECT) still work. If both are set, EXPLOITRANK_ wins.
 
   In GitHub Actions, GitLab CI, Bitbucket, Azure Pipelines, CircleCI, Jenkins
   and Buildkite the repository, branch, commit and a link to the run are read
@@ -34,7 +37,7 @@ const args = process.argv.slice(2);
 if (!args.length || args.includes('-h') || args.includes('--help')) { console.log(HELP); process.exit(args.length ? 0 : 2); }
 if (args.shift() !== 'check') { console.error(HELP); process.exit(2); }
 
-const opts = { api: process.env.CVEFEED_API || DEFAULT_API, apiKey: (process.env.CVEFEED_API_KEY || '').trim() };
+const opts = { api: setting('API') || DEFAULT_API, apiKey: setting('API_KEY') };
 let failOn = 'exploit', json = false;
 const files = [];
 for (let i = 0; i < args.length; i++) {
@@ -52,19 +55,19 @@ if (!['exploit', 'any', 'none'].includes(failOn)) { console.error('--fail-on mus
 
 // Checked before reading anything, so a missing key is the first and only error.
 if (!opts.apiKey) {
-  console.error(`CVEFEED_API_KEY is not set. Create a key at ${keyPage(opts.api)}, then:\n\n  export CVEFEED_API_KEY=cvf_live_...\n`);
+  console.error(`EXPLOITRANK_API_KEY is not set. Create a key at ${keyPage(opts.api)}, then:\n\n  export EXPLOITRANK_API_KEY=cvf_live_...\n`);
   if (process.env.GITHUB_ACTIONS === 'true') {
-    console.error('In GitHub Actions, save it as the repository secret CVEFEED_API_KEY and pass it as the action\'s api-key input.');
+    console.error('In GitHub Actions, save it as the repository secret EXPLOITRANK_API_KEY and pass it as the action\'s api-key input.');
   }
   process.exit(2);
 }
 
 const targets = files.length ? files : MANIFESTS.filter((f) => existsSync(f));
-if (!targets.length) { console.error('No lockfile found. Pass a file, e.g. cvefeed check package-lock.json'); process.exit(2); }
+if (!targets.length) { console.error('No lockfile found. Pass a file, e.g. exploitrank check package-lock.json'); process.exit(2); }
 
 // Read once: every file in this run comes from the same checkout and build.
 opts.ci = ciContext();
-const named = (opts.project ?? process.env.CVEFEED_PROJECT ?? '').trim();
+const named = (opts.project ?? setting('PROJECT')).trim();
 
 let code = 0;
 const results = {};

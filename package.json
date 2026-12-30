@@ -1,9 +1,9 @@
 {
   "name": "cvefeed-client",
-  "version": "0.3.0",
-  "description": "CLI and GitHub Action for CVEfeed: check a lockfile and get the packages with real exploit code first.",
+  "version": "0.4.0",
+  "description": "CLI and GitHub Action for ExploitRank: check a lockfile and get the packages with real exploit code first.",
   "type": "module",
-  "bin": { "cvefeed": "bin/cvefeed.js" },
+  "bin": { "exploitrank": "bin/cvefeed.js", "cvefeed": "bin/cvefeed.js" },
   "main": "src/index.js",
   "exports": { ".": "./src/index.js" },
   "files": ["bin", "src", "action.yml", "README.md", "LICENSE"],

@@ -2,8 +2,16 @@ import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { basename, relative, isAbsolute } from 'node:path';
 
-export const DEFAULT_API = 'https://cve.zerocrew.in';
-export const VERSION = '0.3.0';
+export const DEFAULT_API = 'https://exploitrank.com';
+export const VERSION = '0.4.0';
+
+/**
+ * A setting from the environment: EXPLOITRANK_<name>, else the CVEFEED_<name>
+ * it was called before the service was renamed. An empty value counts as
+ * unset, so a blank new name never hides a working old one.
+ */
+export const setting = (name, env = process.env) =>
+  (env[`EXPLOITRANK_${name}`] ?? '').trim() || (env[`CVEFEED_${name}`] ?? '').trim();
 
 /** Lockfiles and manifests the service can read, best first. */
 export const MANIFESTS = [
@@ -138,7 +146,7 @@ export function ciContext(env = process.env, { git = runGit, cwd = process.cwd()
 
 /**
  * The project a check is filed under in the dashboard: an explicit name if
- * one was given (--project, the Action's project input, CVEFEED_PROJECT),
+ * one was given (--project, the Action's project input, EXPLOITRANK_PROJECT),
  * else the repository and the lockfile's path in it - "acme/web/package-lock.json"
  * - so each lockfile of each repository is its own project, else the path.
  */
@@ -159,10 +167,10 @@ export function projectFor(file, { project, ci, cwd = process.cwd() } = {}) {
 export async function checkManifest(file, opts = {}) {
   const {
     api = DEFAULT_API, apiKey, onlyExploitable = false, includeClean = false, timeoutMs = 120_000, source = runSource(),
-    project = process.env.CVEFEED_PROJECT, ci = ciContext(),
+    project = setting('PROJECT'), ci = ciContext(),
   } = opts;
   if (!apiKey) {
-    throw new CheckError(`An API key is required. Create one at ${keyPage(api)} and set CVEFEED_API_KEY.`, { code: 'key_required' });
+    throw new CheckError(`An API key is required. Create one at ${keyPage(api)} and set EXPLOITRANK_API_KEY.`, { code: 'key_required' });
   }
   const manifest = await readFile(file, 'utf8');
   const res = await fetch(new URL('/api/dependencies/check', api), {
@@ -184,8 +192,8 @@ export async function checkManifest(file, opts = {}) {
   if (res.status === 401) {
     throw new CheckError(
       body.code === 'key_required'
-        ? `An API key is required. Create one at ${keyPage(api)} and set CVEFEED_API_KEY.`
-        : `CVEFEED_API_KEY was not accepted: it is mistyped or has been revoked. Create a new one at ${keyPage(api)}.`,
+        ? `An API key is required. Create one at ${keyPage(api)} and set EXPLOITRANK_API_KEY.`
+        : `The API key was not accepted: it is mistyped or has been revoked. Create a new one at ${keyPage(api)}.`,
       { status: 401, code: body.code ?? 'key_invalid' },
     );
   }
@@ -230,10 +238,10 @@ export function format(file, r, { api = DEFAULT_API } = {}) {
 export function markdown(file, r, { api = DEFAULT_API } = {}) {
   const rows = (r.patchFirst ?? []).map((p) => `| \`${p.package}\` | ${p.upgradeTo ?? '—'} | ${p.because} |`);
   return [
-    `### CVEfeed: \`${file}\``,
+    `### ExploitRank: \`${file}\``,
     `Checked ${r.checked} packages: **${r.withKnownExploit ?? 0}** with known exploit code, ${vulnerableCount(r)} vulnerable.`,
     ...(rows.length ? ['', '| Package | Upgrade to | Why first |', '|---|---|---|', ...rows] : []),
-    ...(r.scanId ? ['', `[Open this scan in CVEfeed](${scanUrl(api, r.scanId)})`] : []),
+    ...(r.scanId ? ['', `[Open this scan in ExploitRank](${scanUrl(api, r.scanId)})`] : []),
     '',
   ].join('\n');
 }
