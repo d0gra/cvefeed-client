@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { basename, relative, isAbsolute } from 'node:path';
 
 export const DEFAULT_API = 'https://exploitrank.com';
-export const VERSION = '0.4.1';
+export const VERSION = '0.4.2';
 
 /**
  * A setting from the environment: EXPLOITRANK_<name>, else the CVEFEED_<name>
